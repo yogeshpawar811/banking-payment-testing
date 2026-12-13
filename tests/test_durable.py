@@ -30,3 +30,13 @@ def test_auth(monkeypatch,actor):
     assert identity(issue(actor,"demo-password"))==(actor,actor)
     with pytest.raises(RuleError): issue(actor,"wrong")
     with pytest.raises(RuleError): identity("invalid")
+
+@pytest.mark.parametrize("actor,role",[("maker","checker"),("other","maker")])
+def test_forbidden(store,actor,role):
+    s,k=store;s.initiate(k,"P",500,"maker")
+    with pytest.raises(RuleError):s.approve(k,"P",actor,role)
+    assert s.read(k)["payments"]["P"]["status"]=="PENDING"
+def test_return_discrepancies(store):
+    s,k=store;s.initiate(k,"P",500,"maker");s.approve(k,"P","checker","checker");s.settle(k,"P");s.returned(k,"P")
+    r=s.reconcile(k,[("P","SETTLE",500),("P","SETTLE",400),("X","RETURN",1)])
+    assert r==dict(missing=[("P","RETURN")],unexpected=[("X","RETURN")],mismatch=[("P","SETTLE")],duplicates=[("P","SETTLE")])
