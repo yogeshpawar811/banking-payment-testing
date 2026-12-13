@@ -1,0 +1,38 @@
+name: Banking quality gates
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+concurrency:
+  group: banking-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: demo
+          POSTGRES_PASSWORD: demo
+          POSTGRES_DB: demo
+        ports: [5432:5432]
+        options: --health-cmd "pg_isready -U demo" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://demo:demo@localhost:5432/demo
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements.txt
+      - run: |
+          mkdir -p reports
+          pip freeze > reports/dependencies.txt
+          pip install pip-audit
+          pip-audit -r reports/dependencies.txt -f json -o reports/audit.json
+      - run: python -m pytest -n 2 --cov=banking --cov-report=xml:reports/coverage.xml --cov-report=term --junitxml=reports/junit.xml --alluredir=reports/allure
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: banking-quality-reports
+          path: reports/
