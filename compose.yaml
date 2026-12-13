@@ -12,6 +12,14 @@ services:
       retries: 30
   app:
     build: .
+    environment:
+      DATABASE_URL: postgresql://demo:demo@db:5432/demo
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET}
+      MAKER_PASSWORD: ${MAKER_PASSWORD:?set MAKER_PASSWORD}
+      CHECKER_PASSWORD: ${CHECKER_PASSWORD:?set CHECKER_PASSWORD}
+    depends_on:
+      db:
+        condition: service_healthy
     ports: ["127.0.0.1:8000:8000"]
   tests:
     build: .
