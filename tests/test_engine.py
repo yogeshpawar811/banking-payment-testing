@@ -90,3 +90,24 @@ def test_postgres(amount):
     rows=persist(dsn,key,b)
     assert len(rows)==2 and all(r[2]==r[3]==amount for r in rows)
     assert persist(dsn,key,b)==rows
+
+@pytest.mark.parametrize("scheme",["FPS","CHAPS","BACS_CREDIT","BACS_DEBIT","INTERNAL"])
+def test_reject(scheme):
+    b=Bank();b.mandate("M")
+    p=b.initiate("P",scheme,"OUT",100,mandate="M")
+    b.reject("P")
+    assert p.status=="REJECTED"
+    with pytest.raises(RuleError): b.submit("P")
+    assert b.balance==100000 and not b.journal
+@pytest.mark.parametrize("scheme",["FPS","CHAPS","BACS_CREDIT","BACS_DEBIT","INTERNAL"])
+def test_statement(scheme):
+    b,p=setup(scheme,"OUT",500)
+    b.settle("P",p.due)
+    st=b.statement()
+    assert st["opening"]==100000 and st["closing"]==99500
+    assert len(st["entries"])==1 and st["entries"][0][3:]==(500,0)
+def test_duplicate_mandate():
+    b=Bank();b.mandate("M")
+    with pytest.raises(RuleError): b.mandate("M")
+def test_unknown_mandate():
+    with pytest.raises(RuleError): Bank().initiate("P","BACS_DEBIT","OUT",100,mandate="missing")
