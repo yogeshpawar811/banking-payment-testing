@@ -13,6 +13,6 @@ def validate(xml):
         root=ET.fromstring(xml)
         ref=root.find("Reference")
         amt=root.find("Amount")
-        if root.tag!="SyntheticMessage" or root.get("type") not in TYPES or len(root)!=2 or ref is None or not ref.text or amt is None or amt.get("currency")!="GBP" or int(amt.text)<=0: raise ValueError()
+        if root.tag!="SyntheticMessage" or root.get("type") not in TYPES or set(root.attrib)!={"type"} or [x.tag for x in root]!=["Reference","Amount"] or len(ref)!=0 or len(amt)!=0 or ref.attrib or set(amt.attrib)!={"currency"} or ref is None or not ref.text or amt is None or amt.get("currency")!="GBP" or int(amt.text)<=0: raise ValueError()
         return root.get("type"),ref.text,int(amt.text)
     except (ET.ParseError,ValueError,TypeError): raise RuleError("invalid XML")
