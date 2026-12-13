@@ -16,7 +16,7 @@ def dashboard():
 
 import os
 from fastapi import HTTPException, Header
-from pydantic import BaseModel
+from pydantic import BaseModel, StrictInt
 from banking.auth import issue,identity
 from banking.durable import Store
 from banking.engine import RuleError
@@ -25,7 +25,7 @@ class Login(BaseModel):
     password:str
 class Transfer(BaseModel):
     ref:str
-    amount:int
+    amount:StrictInt
 @app.post("/token")
 def token(body:Login):
     try:return {"token":issue(body.actor,body.password)}
@@ -38,28 +38,28 @@ def authorized(header,role):
     if actual!=role:raise HTTPException(403,"Forbidden")
     return actor
 def store():
-    s=Store(os.environ["DATABASE_URL"]);s.create("dashboard");return s
+    s=Store(os.environ["DATABASE_URL"]);s.create(os.getenv("BANK_INSTANCE","dashboard"));return s
 @app.post("/transfers")
 def transfer(body:Transfer,authorization:str=Header(default="")):
     actor=authorized(authorization,"maker")
-    try:return store().initiate("dashboard",body.ref,body.amount,actor)
+    try:return store().initiate(os.getenv("BANK_INSTANCE","dashboard"),body.ref,body.amount,actor)
     except RuleError as e:raise HTTPException(409,str(e))
 @app.post("/transfers/{ref}/approve")
 def approval(ref:str,authorization:str=Header(default="")):
     actor=authorized(authorization,"checker")
-    try:store().approve("dashboard",ref,actor,"checker");return {"status":"APPROVED"}
+    try:store().approve(os.getenv("BANK_INSTANCE","dashboard"),ref,actor,"checker");return {"status":"APPROVED"}
     except KeyError:raise HTTPException(404,"Unknown payment")
     except RuleError as e:raise HTTPException(409,str(e))
 @app.post("/transfers/{ref}/settle")
 def settlement(ref:str,authorization:str=Header(default="")):
     authorized(authorization,"checker")
-    try:store().settle("dashboard",ref);return {"status":"SETTLED"}
+    try:store().settle(os.getenv("BANK_INSTANCE","dashboard"),ref);return {"status":"SETTLED"}
     except KeyError:raise HTTPException(404,"Unknown payment")
     except RuleError as e:raise HTTPException(409,str(e))
 @app.get("/operations")
 def operations(authorization:str=Header(default="")):
     authorized(authorization,"checker")
-    return store().read("dashboard")
+    return store().read(os.getenv("BANK_INSTANCE","dashboard"))
 
 @app.get("/dashboard",response_class=HTMLResponse)
 def advanced_dashboard():
